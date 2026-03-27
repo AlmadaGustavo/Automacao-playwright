@@ -1,0 +1,18 @@
+# Segredos e Credenciais 
+.env
+*.json
+credentials.json
+client_secret.json
+
+# Ambiente Virtual e Cache
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Logs e Dados temporários
+*.log
+sessao_*/
+node_modules/
+perfil_bot/
+user_data/

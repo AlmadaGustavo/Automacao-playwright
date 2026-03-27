@@ -1,0 +1,13 @@
+version: '3.8'
+services:
+  bot-monitor:
+    build: .
+    container_name: bot_hardware_ifam
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    environment:
+      - TZ=America/Manaus
+      - PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+    restart: always
