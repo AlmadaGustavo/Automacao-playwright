@@ -10,18 +10,18 @@ from playwright.async_api import async_playwright
 
 load_dotenv()
 
-PRODUTO = "SSD 1TB NVMe Gen4" 
+PRODUTO = "SSD 1TB NVMe" 
 FILTRO_PRECO_MIN = 700        # Filtro de R$ 700
 MAX_ITENS = 8
 
 CREDENTIALS_FILE = os.getenv('GOOGLE_CREDENTIALS')
 SHEET_NAME = os.getenv('SHEET_NAME')
-
+SHEET_ID = os.getenv('SHEET_ID')
 def conectar_planilha():
     scope = ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive']
     cred = Credentials.from_service_account_file(CREDENTIALS_FILE, scopes=scope)
     client = gspread.authorize(cred)
-    planilha = client.open(SHEET_NAME)
+    planilha = client.open_by_key(SHEET_ID)
     aba = planilha.sheet1
     if not aba.row_values(1):
         aba.append_row(['Data/Hora', 'Busca', 'Loja', 'Titulo', 'Preço (R$)', 'Link'], value_input_option='USER_ENTERED')
@@ -44,15 +44,15 @@ async def raspar_kabum():
     url = f"https://www.kabum.com.br/busca/{query}"
     
     resultados = []
-    user_data_dir = os.path.join(os.getcwd(), "sessao_ssd_caro")
+    user_data_dir = os.path.join(os.getcwd(), "sessao_kabum")
 
     async with async_playwright() as p:
-        print(f"🚀 Buscando SSDs de alta performance (Min: R$ {FILTRO_PRECO_MIN})...")
+        print(f"Acessando Kabum em busca de {PRODUTO}...")
         context = await p.chromium.launch_persistent_context(
             user_data_dir, 
-            headless=False,
+            headless=True,
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36",
-            args=["--disable-blink-features=AutomationControlled"]
+            args=["--disable-blink-features=AutomationControlled""" ],
         )
         page = context.pages[0]
 
@@ -97,7 +97,7 @@ async def raspar_kabum():
                 except: continue
                 
                 if len(resultados) >= MAX_ITENS: break
-
+            print("----------------------------------------------")
         except Exception as e:
             print(f" Erro na raspagem: {e}")
 

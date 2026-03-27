@@ -11,13 +11,13 @@ from playwright.async_api import async_playwright
 load_dotenv()
 
 #  CONFIGURAÇÕES 
-PRODUTO = "SSD 1TB NVMe Gen4" 
+PRODUTO = "SSD 1TB NVMe" 
 FILTRO_PRECO_MIN = 700  
 MAX_ITENS = 10 
 
 CREDENTIALS_FILE = os.getenv('GOOGLE_CREDENTIALS')
 SHEET_NAME = os.getenv('SHEET_NAME')
-
+SHEET_ID = os.getenv('SHEET_ID')
 # Seletores específicos da Terabyteshop 
 SELETOR_CARDS = '.product-item' 
 SELETOR_TITULO = '.product-item__name h2'
@@ -27,7 +27,7 @@ def conectar_planilha():
     scope = ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive']
     cred = Credentials.from_service_account_file(CREDENTIALS_FILE, scopes=scope)
     client = gspread.authorize(cred)
-    planilha = client.open(SHEET_NAME)
+    planilha = client.open_by_key(SHEET_ID)
     aba = planilha.sheet1
 
     if not aba.row_values(1):
@@ -50,13 +50,13 @@ async def raspar_terabyte():
     async with async_playwright() as p:
         context = await p.chromium.launch_persistent_context(
             user_data_dir, 
-            headless=False, 
+            headless=True, 
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36",
             args=["--disable-blink-features=AutomationControlled"]
         )
         page = context.pages[0]
 
-        print(f'🚀 Acessando Terabyte em busca de {PRODUTO}...')
+        print(f'Acessando Terabyte em busca de {PRODUTO}...')
         try:
             await page.goto(url, wait_until='domcontentloaded', timeout=60000)
 
@@ -99,9 +99,10 @@ async def raspar_terabyte():
                     })
                     print(f"{titulo[:35]}... | R$ {preco_num:.2f}")
                 except: continue
+            print("----------------------------------------------")
         except Exception as e:
             print(f"Erro na raspagem: {e}")
-
+            
         await context.close()
     return resultados
 

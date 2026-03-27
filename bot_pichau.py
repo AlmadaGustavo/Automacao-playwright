@@ -11,13 +11,13 @@ from playwright.async_api import async_playwright
 load_dotenv()
 
 # CONFIGURAÇÕES 
-PRODUTO = "SSD 1TB NVMe Gen4" 
+PRODUTO = "SSD 1TB NVMe" 
 FILTRO_PRECO_MIN = 700  
 MAX_ITENS = 10 
 
 CREDENTIALS_FILE = os.getenv('GOOGLE_CREDENTIALS')
 SHEET_NAME = os.getenv('SHEET_NAME')
-
+SHEET_ID = os.getenv('SHEET_ID')
 # Seletores da Pichau
 SELETOR_CARDS = 'div[data-testid="product-card"]' 
 SELETOR_TITULO = 'h2'
@@ -27,11 +27,19 @@ def conectar_planilha():
     scope = ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive']
     cred = Credentials.from_service_account_file(CREDENTIALS_FILE, scopes=scope)
     client = gspread.authorize(cred)
-    planilha = client.open(SHEET_NAME)
+    planilha = client.open_by_key(SHEET_ID)
+    print(f"DEBUG: Conectado na planilha: {planilha.title}")
+    print(f"DEBUG: ID da planilha: {planilha.id}")
     aba = planilha.sheet1
 
+    # Verifica se a primeira linha está vazia para colocar o cabeçalho
+    # row_values(1) retorna uma lista. Se estiver vazia, adicionamos o cabeçalho.
     if not aba.row_values(1):
+        print("Criando cabeçalho na planilha...")
         aba.append_row(['Data/Hora', 'Busca', 'Loja', 'Titulo', 'Preço (R$)', 'Link'], value_input_option='USER_ENTERED')
+    
+    # IMPORTANTE: A função DEVE retornar o objeto 'aba' aqui embaixo, 
+    # fora do 'if', para que o resto do código possa usá-lo.
     return aba
 
 def limpar_preco(texto):
@@ -50,7 +58,7 @@ async def raspar_pichau():
     async with async_playwright() as p:
         context = await p.chromium.launch_persistent_context(
             user_data_dir, 
-            headless=False, 
+            headless=True, 
             args=["--disable-blink-features=AutomationControlled"]
         )
         page = context.pages[0]
@@ -108,6 +116,7 @@ async def raspar_pichau():
                     })
                     print(f" {titulo[:30]} | R$ {preco_num:.2f}")
                 except: continue
+            print("----------------------------------------------")
         except Exception as e:
             print(f" Erro no carregamento: {e}")
 
@@ -124,23 +133,27 @@ async def main():
     # Pega o menor valor da lista
     menor = min(todos_resultados, key=lambda x: x['preco_num'])
 
-    print(f' Conectando ao Sheets para salvar a melhor oferta...')
+    print(f' 🔍 Iniciando tentativa de salvamento...')
     try:
+        # 1. Tenta conectar
         aba = conectar_planilha()
+        print(f" 🟢 Objeto da aba obtido: {aba}")
+
+        # 2. Tenta formatar a data
         agora = datetime.now().strftime('%d/%m/%Y %H:%M')
         
+        # 3. Tenta escrever
         aba.append_row([
-            agora,
-            PRODUTO,
-            'Pichau',
-            menor['titulo'],
-            menor['preco_str'],
-            menor['link']
+            agora, PRODUTO, 'Pichau', menor['titulo'], menor['preco_str'], menor['link']
         ], value_input_option='USER_ENTERED')
         
-        print(f" Sucesso! {menor['titulo'][:40]}... salvo por {menor['preco_str']}")
+        print(f" ✅ TUDO OK! Verifique a planilha agora.")
+
     except Exception as e:
-        print(f" Erro ao salvar: {e}")
+        # Removi o filtro do "200" para podermos ver o erro de verdade no console
+        print(f" ❌ ERRO DETECTADO:")
+        import traceback
+        traceback.print_exc()
 
 if __name__ == '__main__':
     asyncio.run(main())

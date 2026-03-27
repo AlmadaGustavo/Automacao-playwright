@@ -1,53 +1,63 @@
 import asyncio
 from datetime import datetime
 from dotenv import load_dotenv
+import os
 
-# Importando os seus robôs de cada loja
+# Importando os seus robôs
 from bot_kabum import raspar_kabum
 from bot_pichau import raspar_pichau
-from bot_terabyte import raspar_terabyte
+from bot_tera import raspar_terabyte
 
 import notifier 
 
 load_dotenv()
 
 async def rodar_monitoramento():
-    # 1. Executa os 3 scrapers ao mesmo tempo 
-    print("Vasculhando KaBuM, Pichau e Terabyte...")
+    print("Iniciando busca em todas as lojas...")
+    
+    # Executa os 3 scrapers ao mesmo tempo
     resultados = await asyncio.gather(
         raspar_kabum(),
         raspar_pichau(),
         raspar_terabyte()
     )
-    
-    # Unifica as listas 
-    todos_produtos = resultados[0] + resultados[1] + resultados[2]
+    lojas = ['KaBuM', 'Pichau', 'Terabyte']
+    vencedores_por_loja = []
+    # Encontra o menor preço de cada loja
+    for i, lista_da_loja in enumerate(resultados):
+        if lista_da_loja and isinstance(lista_da_loja, list):
+            # Acha o menor preço apenas desta loja específica
+            melhor_da_loja = min(lista_da_loja, key=lambda x: x['preco_num'])
+            # Garante que o nome da loja esteja correto
+            melhor_da_loja['loja'] = lojas[i]
+            vencedores_por_loja.append(melhor_da_loja)
 
-    if not todos_produtos:
-        print("⚠️ Nenhum produto encontrado nos critérios de preço.")
+    if not vencedores_por_loja:
+        print("Nenhum produto encontrado.")
         return
-    # 2. Encontra o menor preço 
-    vencedor = min(todos_produtos, key=lambda x: x['preco_num'])
-    print(f"🏆 Vencedor: {vencedor['loja']} | {vencedor['titulo']} | {vencedor['preco_str']}")
 
-    # 3. Salva na Planilha 
+    # Salva todos os vencedores na Planilha
     try:
         aba = notifier.conectar_planilha()
-        aba.append_row([
-            datetime.now().strftime('%d/%m/%Y %H:%M'),
-            vencedor['titulo'],
-            vencedor['loja'],
-            vencedor['preco_str'],
-            vencedor['link']
-        ], value_input_option='USER_ENTERED')
-        print("Dados registrados no Google Sheets.")
+        agora = datetime.now().strftime('%d/%m/%Y %H:%M')
+        
+        for item in vencedores_por_loja:
+            aba.append_row([
+                agora,
+                item['titulo'],
+                item['loja'],
+                item['preco_str'],
+                item['link']
+            ], value_input_option='USER_ENTERED')
+        
+        print(f" {len(vencedores_por_loja)} ofertas registradas no Google Sheets.")
     except Exception as e:
         print(f"Erro ao acessar planilha: {e}")
 
-    # 4. DISPARO DO E-MAIL 
-    print(f"Enviando alerta para o destinatário ...")
-    msg_formatada = notifier.criar_msg_vencedor(vencedor)
+    #  Disparo para enviar email 
+    vencedor_geral = min(vencedores_por_loja, key=lambda x: x['preco_num'])
+    print(f"Enviando alerta do melhor preço geral ({vencedor_geral['loja']})...")
+    msg_formatada = notifier.criar_msg_vencedor(vencedor_geral)
     notifier.enviar_email(msg_formatada)
-
 if __name__ == "__main__":
     asyncio.run(rodar_monitoramento())
